@@ -3,8 +3,8 @@
   "short_name": "PromptVault",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#fdfcf7",
-  "theme_color": "#fdfcf7",
+  "background_color": "#f3f6f4",
+  "theme_color": "#f3f6f4",
   "icons": [
     {
       "src": "icon-192.png",

@@ -7,13 +7,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="PromptVault">
-<meta name="theme-color" content="#fdfcf7">
+<meta name="theme-color" content="#f3f6f4">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>PromptVault</title>
 <style>
-  :root{--bg:#fdfcf7;--panel:rgba(255,252,247,0.97);--text:#3a3530;--muted:#a09888;
-    --sub:#6a6058;--accent:#c47a38;--line:rgba(160,140,110,0.18);--hit:rgba(196,122,56,0.12);}
+  :root{--bg:#f3f6f4;--panel:rgba(255,252,247,0.97);--text:#3a3530;--muted:#a09888;
+    --sub:#6a6058;--accent:#175a52;--line:rgba(160,140,110,0.18);--hit:rgba(196,122,56,0.12);}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;height:100%;}
   body{background:var(--bg);color:var(--text);
@@ -121,7 +121,7 @@ async function decryptWith(key){
 }
 
 async function boot(){
-  if(window.PV_DATA){ DATA = window.PV_DATA; showApp(); return; }   // no-password build
+  
   // key carried in the install link (#p=...) → unlock with no typing, ever
   const fp = new URLSearchParams(location.hash.slice(1)).get('p');
   if(fp){
@@ -233,15 +233,18 @@ async function aiSearch(q){
   out.sort((x,y)=>y[1]-x[1]);
   return out.slice(0,40).map(x=>DATA[x[0]]);
 }
+let requestNumber=0;
 function doSearch(){
+  const ticket=++requestNumber;
+  clearTimeout(aiTimer);
   const q=$('#search').value.trim();
   $('#clear').style.display = q ? 'block' : 'none';
   if(aiOn && q){
     $('#count').textContent='🧠 AI 理解中…';
     clearTimeout(aiTimer);
     aiTimer=setTimeout(async()=>{
-      try{ const items=await aiSearch(q); renderRows(items, '🧠 语义匹配 · 前 '+items.length+' 条'); }
-      catch(e){ render(q); }   // any AI failure → silently fall back to keyword
+      try{ const items=await aiSearch(q); if(ticket!==requestNumber)return; renderRows(items, '🧠 语义匹配 · 前 '+items.length+' 条'); }
+      catch(e){ if(ticket===requestNumber)render(q); }   // any AI failure → silently fall back to keyword
     }, 350);
   } else { render(q); }
 }
