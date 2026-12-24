@@ -1,5 +1,5 @@
-// PromptVault offline service worker — build 20261224093745
-const CACHE = 'pv-20261224093745';
+// PromptVault offline service worker — build 20261224235923
+const CACHE = 'pv-20261224235923';
 const SHELL = ['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.concat(['data.js','vec.js']).map(u => new Request(u, {cache:'reload'}))))); });
