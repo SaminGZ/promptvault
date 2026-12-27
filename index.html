@@ -122,9 +122,14 @@ async function decryptWith(key){
 
 async function boot(){
   
+  if (!window.PV_ENC || !window.PV_BUILD) {
+    $('#lockmsg').textContent='无法载入词库，请重新连接后刷新。';
+    return;
+  }
   // key carried in the install link (#p=...) → unlock with no typing, ever
   const fp = new URLSearchParams(location.hash.slice(1)).get('p');
   if(fp){
+    history.replaceState(null, '', location.pathname + location.search);
     try{
       const key = await deriveKey(fp);
       DATA = await decryptWith(key);
@@ -161,7 +166,7 @@ function renderRows(items, countText){
   $('#count').textContent = countText;
   $('#empty').style.display = items.length ? 'none' : 'block';
   const frag = document.createDocumentFragment();
-  items.slice(0,300).forEach(d => {
+  items.forEach(d => {
     const row = document.createElement('div'); row.className='row';
     row.innerHTML = (d.t?'<span class="tag">#'+esc(d.t)+'</span>':'') + '<span class="code">'+esc(d.c)+'</span>'
       + '<div class="note">'+esc(d.n||'')+'</div>';
@@ -190,7 +195,9 @@ function fuzzy(q){
   return out.slice(0,60).map(x=>x[0]);
 }
 function render(q){
-  q = q.trim().toLowerCase();
+  q = q.trim().normalize('NFKC').toLowerCase();
+  const numeric = /^([a-z]+)(,?)(\d+)$/.exec(q);
+  const alternate = numeric && numeric[1] + (numeric[2] ? '' : ',') + numeric[3];
   $('#clear').style.display = q ? 'block' : 'none';
   if(!q){   // clean home: no entries, just how many and how fresh
     $('#list').innerHTML=''; $('#empty').style.display='none';
@@ -199,10 +206,10 @@ function render(q){
     return;
   }
   let items = DATA;
-  if(q){ items = DATA.filter(d => d.c.toLowerCase().includes(q) || (d.s&&d.s.toLowerCase().includes(q)) || (d.n&&d.n.toLowerCase().includes(q))
+  if(q){ items = DATA.filter(d => d.c.toLowerCase().includes(q) || (alternate && d.c.toLowerCase()===alternate) || (d.s&&d.s.toLowerCase().includes(q)) || (d.n&&d.n.toLowerCase().includes(q))
     || (d.t&&d.t.toLowerCase().includes(q)) || d.x.toLowerCase().includes(q)); }
   // exact code first, then code prefix, then 短名/易记词 hits, then content-only hits
-  const rank = d => d.c.toLowerCase()===q ? 0 : d.c.toLowerCase().startsWith(q) ? 1
+  const rank = d => d.c.toLowerCase()===q ? 0 : d.c.toLowerCase()===alternate ? 0.5 : d.c.toLowerCase().startsWith(q) ? 1
     : (d.s&&d.s.toLowerCase().includes(q)) ? 2 : d.c.toLowerCase().includes(q) ? 3 : 4;
   items = items.map(d=>[rank(d),d]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
   // natural-language / multi-word query with no exact hit → relevance fallback (no model needed)
@@ -212,7 +219,8 @@ function render(q){
 /* ---- AI semantic search (opt-in, fail-safe → never breaks keyword search) ---- */
 let aiOn=false, aiExtractor=null, aiVEC=null, aiTimer=null;
 function aiLoadVecs(){
-  if(aiVEC || !window.PV_VEC) return;
+  if(aiVEC) return;
+  if(!window.PV_VEC || window.PV_VN!==DATA.length) throw new Error('Vector snapshot unavailable');
   const raw=atob(window.PV_VEC), n=window.PV_VN, dim=window.PV_VDIM, a=new Int8Array(n*dim);
   for(let i=0;i<raw.length;i++) a[i]=(raw.charCodeAt(i)<<24)>>24;   // bytes → signed int8
   aiVEC={a,n,dim};
@@ -269,7 +277,8 @@ async function manualSync(){
     if(resp.headers.get('X-PV-From-Cache') || !resp.ok) throw new Error('offline');
     const txt = await resp.text();
     const m = txt.match(/PV_BUILD="(\d+)"/); const remote = m ? m[1] : '';
-    if(remote && remote > String(window.PV_BUILD||'')){
+    if(!remote) throw new Error('missing build');
+    if(remote > String(window.PV_BUILD||'')){
       try{ const r = await navigator.serviceWorker.getRegistration(); if(r) await r.update(); }catch(e){}
       showToast('⬇️ 有新内容，正在更新…'); setTimeout(freshLoad, 600); return;
     }
